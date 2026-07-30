@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sistem Navigasi Dalam Bangunan (BLE Beacon)</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background-color: #121214;
+      color: #ffffff;
+      text-align: center;
+      padding: 20px;
+      margin: 0;
+    }
+
+    .card {
+      background: #1e1e24;
+      max-width: 500px;
+      margin: 20px auto;
+      padding: 25px;
+      border-radius: 12px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+    }
+
+    h2 { 
+      color: #4da6ff; 
+      margin-top: 0;
+    }
+
+    p {
+      color: #cccccc;
+    }
+
+    .btn-scan {
+      background-color: #0066cc;
+      color: white;
+      border: none;
+      padding: 12px 24px;
+      font-size: 16px;
+      font-weight: bold;
+      border-radius: 6px;
+      cursor: pointer;
+      margin-top: 15px;
+      transition: background-color 0.2s ease;
+    }
+
+    .btn-scan:hover { 
+      background-color: #004999; 
+    }
+
+    .location-box {
+      font-size: 20px;
+      font-weight: bold;
+      color: #81c784;
+      background: #1b2e1e;
+      padding: 15px;
+      border-radius: 8px;
+      margin-top: 20px;
+      border: 1px solid #2e7d32;
+    }
+
+    .beacon-list {
+      text-align: left;
+      margin-top: 15px;
+      font-size: 14px;
+    }
+
+    .beacon-item {
+      background: #282830;
+      padding: 12px;
+      border-radius: 6px;
+      border-left: 4px solid #0066cc;
+      line-height: 1.6;
+    }
+
+    /* --- STIL ACCORDION (IMEJ / PETA) --- */
+    .accordion-item {
+      width: 100%;
+      background-color: #282830;
+      border-radius: 8px;
+      overflow: hidden;
+      margin-top: 25px;
+      border: 1px solid #3a3a44;
+      /* DITAMBAH: Animasi supaya ia muncul dengan cantik */
+      animation: fadeIn 0.5s ease-in-out;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(-10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .accordion-header {
+      width: 100%;
+      padding: 14px 18px;
+      background: none;
+      border: none;
+      color: #ffffff;
+      font-size: 16px;
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      cursor: pointer;
+      box-sizing: border-box;
+    }
+
+    .accordion-header:hover {
+      background-color: #32323d;
+    }
+
+    .chevron {
+      transition: transform 0.3s ease;
+    }
+
+    .accordion-header.active .chevron {
+      transform: rotate(180deg);
+    }
+
+    .accordion-content {
+      max-height: 0;
+      overflow: hidden;
+      transition: max-height 0.3s ease-out, padding 0.3s ease;
+      background-color: #18181c;
+      padding: 0 18px;
+      text-align: left;
+    }
+
+    .accordion-content.show {
+      padding: 16px 18px;
+      max-height: 500px; /* Ditingkatkan supaya muat imej besar */
+    }
+
+    .accordion-content img {
+      width: 100%;
+      border-radius: 6px;
+      margin-top: 8px;
+    }
+
+    /* Class untuk sembunyikan elemen */
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="card">
+    <h2>Sistem Navigasi Dalam Bangunan</h2>
+    <p>Gunakan Bluetooth telefon untuk mengesan lokasi anda berdekatan ESP32 Beacon.</p>
+    
+    <button class="btn-scan" onclick="startBLEScan()">Imbas Lokasi Terdekat</button>
+
+    <div class="location-box" id="currentLocation">
+      Lokasi Anda: Belum Diimbas
+    </div>
+
+    <h3 style="text-align: left; margin-top: 25px; font-size: 16px; color: #bbb;">Senarai Signal Beacon Berdekatan:</h3>
+    <div class="beacon-list" id="beaconList">
+      <p style="color: #888; text-align: center;">Tekan butang imbas di atas untuk memulakan.</p>
+    </div>
+
+    <!-- Bahagian Accordion Disembunyikan Pada Mulanya (class="hidden") -->
+    <div class="accordion-item hidden" id="mapSection">
+      <button class="accordion-header" id="toggleBtn">
+        <span>Imej Pelan Bangunan</span>
+        <svg class="chevron" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="6 9 12 15 18 9"></polyline>
+        </svg>
+      </button>
+      
+      <div class="accordion-content" id="accordionContent">
+        <p style="margin-top: 0; font-size: 13px; color: #aaa;">Peta rajah susun atur peranti beacon:</p>
+        
+        <!-- CARA BAIKI IMEJ ROSAK: 
+             Pastikan anda ada fail gambar (contoh: peta.png) dalam folder yang sama dengan index.html ini.
+             Tukar nama 'peta.png' di bawah mengikut nama fail gambar sebenar anda. -->
+        <img src="peta.png" alt="Peta Premis">
+        
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // --- SKRIP ACCORDION ---
+    const toggleBtn = document.getElementById('toggleBtn');
+    const accordionContent = document.getElementById('accordionContent');
+    const mapSection = document.getElementById('mapSection');
+
+    toggleBtn.addEventListener('click', () => {
+      toggleBtn.classList.toggle('active');
+      accordionContent.classList.toggle('show');
+    });
+
+    // --- SKRIP WEB BLUETOOTH ---
+    async function startBLEScan() {
+      const locationDiv = document.getElementById('currentLocation');
+      const listDiv = document.getElementById('beaconList');
+
+      if (!navigator.bluetooth) {
+        alert("Web Bluetooth tidak disokong pada pelayar ini. Sila guna Google Chrome / Edge!");
+        return;
+      }
+
+      try {
+        locationDiv.innerText = "Mencari Beacon...";
+        
+        const device = await navigator.bluetooth.requestDevice({
+          filters: [{ namePrefix: 'BEACON_' }],
+          optionalServices: [] 
+        });
+
+        locationDiv.innerText = `Lokasi Anda Berdekatan: ${device.name}`;
+        
+        listDiv.innerHTML = `
+          <div class="beacon-item">
+            <strong>Peranti Dipercayai:</strong> ${device.name} <br>
+            <strong>ID Peranti:</strong> ${device.id} <br>
+            <strong>Status:</strong> Isyarat Terhubung
+          </div>
+        `;
+
+        // DITAMBAH: Tunjukkan bahagian peta SELEPAS berjaya sambung
+        mapSection.classList.remove('hidden');
+
+        // Pilihan: Auto-buka accordion selepas muncul (buang // di bawah jika mahu)
+        // toggleBtn.classList.add('active');
+        // accordionContent.classList.add('show');
+
+      } catch (error) {
+        console.error("Ralat Imbasan BLE:", error);
+        locationDiv.innerText = "Imbasan Dibatalkan / Gagal";
+        
+        // Sembunyikan semula peta jika imbasan gagal/dibatalkan
+        mapSection.classList.add('hidden');
+      }
+    }
+  </script>
+
+</body>
+</html>
