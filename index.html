@@ -75,8 +75,11 @@
     </div>
   </div>
 
-  <!-- A-Frame WebAR Scene -->
-  <a-scene embedded arjs="sourceType: webcam; debugUIEnabled: false;">
+  <!-- A-Frame WebAR Scene --
+  <!-- Replace your current <a-scene> line with this: -->
+<a-scene 
+  embedded 
+  arjs="sourceType: webcam; debugUIEnabled: false; sourceWidth: 1280; sourceHeight: 720; displayWidth: 1280; displayHeight: 720;">
     <!-- Camera Object -->
     <a-entity camera></a-entity>
 
