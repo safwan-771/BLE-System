@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Sistem Navigasi AR (BLE Beacon)</title>
+  <title>AR Indoor Navigation (ESP32 Beacon)</title>
   
-  <!-- A-Frame & AR.js Libraries for WebAR -->
+  <!-- A-Frame & AR.js Libraries -->
   <script src="https://aframe.io/releases/1.2.0/aframe.min.js"></script>
   <script src="https://raw.githack.com/AR-js-org/AR.js/master/aframe/build/aframe-ar.js"></script>
 
@@ -18,20 +18,31 @@
       color: #ffffff;
     }
 
-    /* Floating UI Control Card over the AR Camera View */
+    /* Fix Zooming & Aspect Ratio for AR Camera */
+    #arjs-video {
+      object-fit: cover !important;
+      width: 100vw !important;
+      height: 100vh !important;
+      position: absolute !important;
+      top: 0 !important;
+      left: 0 !important;
+    }
+
+    /* Floating UI Overlay */
     .ui-overlay {
       position: absolute;
-      top: 10px;
+      top: 15px;
       left: 50%;
       transform: translateX(-50%);
       z-index: 999;
-      background: rgba(30, 30, 36, 0.9);
+      background: rgba(30, 30, 36, 0.85);
       width: 90%;
       max-width: 400px;
       padding: 15px;
       border-radius: 12px;
       text-align: center;
       box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+      backdrop-filter: blur(5px);
     }
 
     h3 {
@@ -62,20 +73,15 @@
       border: 1px solid #2e7d32;
     }
 
-    #arjs-video {
-  object-fit: cover !important;
-  width: 100vw !important;
-  height: 100vh !important;
-  position: absolute !important;
-  top: 0 !important;
-  left: 0 !important;
-}
-    
+    /* Class to hide elements */
+    .hidden {
+      display: none !important;
+    }
   </style>
 </head>
 <body>
 
-  <!-- UI Controls Layered On Top of AR Camera -->
+  <!-- UI Control Panel -->
   <div class="ui-overlay">
     <h3>Sistem Navigasi AR</h3>
     <button class="btn-scan" onclick="startBLEScan()">Imbas Lokasi Terdekat</button>
@@ -85,65 +91,84 @@
     </div>
   </div>
 
-  <!-- A-Frame WebAR Scene --
-  <!-- Replace your current <a-scene> line with this: -->
-<a-scene 
-  embedded 
-  arjs="sourceType: webcam; debugUIEnabled: false; sourceWidth: 1280; sourceHeight: 720; displayWidth: 1280; displayHeight: 720;">
-    <!-- Camera Object -->
+  <!-- A-Frame AR Scene with Aspect Ratio Fix -->
+  <a-scene 
+    embedded 
+    arjs="sourceType: webcam; debugUIEnabled: false; sourceWidth: 1280; sourceHeight: 720; displayWidth: 1280; displayHeight: 720;">
+    
     <a-entity camera></a-entity>
 
-    <!-- Floating 3D Text Container (Initially Hidden) -->
-    <a-entity id="arTextContainer" visible="false">
-      <!-- Floating Text positioned 2 meters in front of user (z = -2) -->
+    <!-- 3D Floating Label (Hidden until connected) -->
+    <a-entity id="arGroup" visible="false">
+      <!-- Outer Ring Target Indicator -->
+      <a-ring color="#00E676" radius-inner="0.2" radius-outer="0.25" position="0 -0.4 -2" rotation="-90 0 0"></a-ring>
+      
+      <!-- Dynamic Room/Class Name Text -->
       <a-text 
         id="arLabel"
-        value="CLASS A" 
+        value="MEMUATKAN..." 
         align="center" 
         color="#00FFCC" 
-        position="0 0 -2" 
-        scale="1.5 1.5 1.5">
+        position="0 0.2 -2" 
+        scale="1.8 1.8 1.8">
+      </a-text>
+      
+      <!-- Subtitle Indicator -->
+      <a-text 
+        value="📍 LOKASI BEACON TERHUBUNG" 
+        align="center" 
+        color="#FFFFFF" 
+        position="0 -0.1 -2" 
+        scale="0.8 0.8 0.8">
       </a-text>
     </a-entity>
+
   </a-scene>
 
   <script>
+    // 1. DATABASE LOKASI ESP32 BEACON
+    // Padankan nama peranti ESP32 (dalam Arduino code) dengan nama bilik/kelas
+    const beaconDatabase = {
+      "BEACON_FLOOR_1": "LAB FNP",
+      "BEACON_FLOOR_2": "NETWORKING LAB 2",
+      "BEACON_LIBRARY": "MAIN LIBRARY",
+      "BEACON_SERVER": "SERVER ROOM"
+    };
+
     async function startBLEScan() {
       const locationDiv = document.getElementById('currentLocation');
-      const arContainer = document.getElementById('arTextContainer');
+      const arGroup = document.getElementById('arGroup');
       const arLabel = document.getElementById('arLabel');
 
       if (!navigator.bluetooth) {
-        alert("Web Bluetooth tidak disokong. Gunakan Chrome / Edge di Android/PC!");
+        alert("Web Bluetooth tidak disokong pada pelayar ini!");
         return;
       }
 
       try {
         locationDiv.innerText = "Mencari Beacon...";
 
-        // 1. Scan for ESP32 Bluetooth device
+        // 2. Imbas Peranti Bluetooth ESP32
         const device = await navigator.bluetooth.requestDevice({
           filters: [{ namePrefix: 'BEACON_' }],
           optionalServices: []
         });
 
-        // 2. Connection success feedback
-        locationDiv.innerText = "Sambungan Berjaya: Connected";
+        // 3. Semak Nama ESP32 daripada Database
+        const deviceName = device.name;
+        const locationName = beaconDatabase[deviceName] || `PERANTI: ${deviceName}`;
 
-        // 3. Logic to dynamically update AR text based on Beacon Name
-        if (device.name === "BEACON_FLOOR_1") {
-          arLabel.setAttribute('value', 'CLASS A');
-        } else {
-          arLabel.setAttribute('value', device.name);
-        }
+        // 4. Kemaskini Banner UI & Teks 3D Floating AR
+        locationDiv.innerText = `Connected: ${locationName}`;
+        arLabel.setAttribute('value', locationName);
 
-        // 4. Reveal the floating 3D text in AR camera view
-        arContainer.setAttribute('visible', 'true');
+        // 5. Paparkan Teks 3D pada skrin AR
+        arGroup.setAttribute('visible', 'true');
 
       } catch (error) {
         console.error("Ralat Imbasan BLE:", error);
         locationDiv.innerText = "Imbasan Dibatalkan / Gagal";
-        arContainer.setAttribute('visible', 'false');
+        arGroup.setAttribute('visible', 'false');
       }
     }
   </script>
