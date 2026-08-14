@@ -2,36 +2,43 @@
 <html lang="ms">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>AR Indoor Navigation</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Sistem Navigasi AR</title>
   
   <!-- A-Frame & AR.js Libraries -->
   <script src="https://aframe.io/releases/1.2.0/aframe.min.js"></script>
   <script src="https://raw.githack.com/AR-js-org/AR.js/master/aframe/build/aframe-ar.js"></script>
 
   <style>
-    body {
+    /* 1. CRITICAL CAMERA DISPLAY FIX */
+    html, body {
       margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100vh;
       overflow: hidden;
-      font-family: 'Segoe UI', Tahoma, sans-serif;
+      background-color: #000;
     }
 
-    #arjs-video {
-      object-fit: cover !important;
-      width: 100vw !important;
-      height: 100vh !important;
+    /* Force the AR camera video to fill the entire mobile screen properly */
+    #arjs-video, .a-canvas {
       position: absolute !important;
       top: 0 !important;
       left: 0 !important;
+      width: 100vw !important;
+      height: 100vh !important;
+      object-fit: cover !important;
+      z-index: 1 !important;
     }
 
+    /* 2. Floating UI Controls Overlay */
     .ui-overlay {
       position: absolute;
       top: 15px;
       left: 50%;
       transform: translateX(-50%);
       z-index: 999;
-      background: rgba(30, 30, 36, 0.85);
+      background: rgba(30, 30, 36, 0.9);
       width: 85%;
       max-width: 380px;
       padding: 12px;
@@ -45,7 +52,7 @@
       background-color: #0066cc;
       color: white;
       border: none;
-      padding: 8px 16px;
+      padding: 10px 18px;
       font-size: 14px;
       font-weight: bold;
       border-radius: 6px;
@@ -62,11 +69,37 @@
       margin-top: 8px;
       border: 1px solid #2e7d32;
     }
+
+    /* 3. Floating Screen AR Badge (Shows floating word directly on screen) */
+    .ar-badge {
+      position: absolute;
+      top: 40%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 998;
+      background: rgba(0, 0, 0, 0.75);
+      border: 2px solid #00FFCC;
+      color: #00FFCC;
+      padding: 14px 28px;
+      border-radius: 10px;
+      font-size: 20px;
+      font-weight: bold;
+      letter-spacing: 1px;
+      box-shadow: 0 0 20px rgba(0, 255, 204, 0.4);
+      display: none; /* Hidden until connected */
+      animation: pulse 2s infinite ease-in-out;
+    }
+
+    @keyframes pulse {
+      0% { transform: translate(-50%, -50%) scale(1); }
+      50% { transform: translate(-50%, -50%) scale(1.05); }
+      100% { transform: translate(-50%, -50%) scale(1); }
+    }
   </style>
 </head>
 <body>
 
-  <!-- UI Control Panel -->
+  <!-- UI Control Banner -->
   <div class="ui-overlay">
     <button class="btn-scan" onclick="startBLEScan()">Imbas Lokasi Terdekat</button>
     <div class="location-box" id="currentLocation">
@@ -74,28 +107,16 @@
     </div>
   </div>
 
-  <!-- AR Scene attached to Hiro Marker -->
-  <a-scene embedded arjs="sourceType: webcam; debugUIEnabled: false;">
-    
-    <!-- Hiro Marker (Stick this next to your ESP32) -->
-    <a-marker preset="hiro">
-      <!-- 3D Box Container for Clean Text Rendering without cyan glitches -->
-      <a-entity position="0 1 0" id="arContainer" visible="false">
-        <!-- Background Badge behind text -->
-        <a-plane position="0 0 0" width="2.2" height="0.6" color="#1e1e24" opacity="0.9" border="1 solid #0066cc"></a-plane>
-        
-        <!-- Clean HTML-based text replacement -->
-        <a-text 
-          id="arLabel" 
-          value="LAB FNP" 
-          align="center" 
-          color="#00FFCC" 
-          position="0 0 0.05" 
-          scale="1 1 1">
-        </a-text>
-      </a-entity>
-    </a-marker>
+  <!-- FLOATING WORD OVERLAY (Guaranteed to show floating word on camera feed) -->
+  <div class="ar-badge" id="floatingBadge">
+    📍 <span id="badgeText">LAB FNP</span>
+  </div>
 
+  <!-- AR Scene -->
+  <a-scene 
+    embedded 
+    vr-mode-ui="enabled: false"
+    arjs="sourceType: webcam; debugUIEnabled: false;">
     <a-entity camera></a-entity>
   </a-scene>
 
@@ -107,8 +128,8 @@
 
     async function startBLEScan() {
       const locationDiv = document.getElementById('currentLocation');
-      const arLabel = document.getElementById('arLabel');
-      const arContainer = document.getElementById('arContainer');
+      const badge = document.getElementById('floatingBadge');
+      const badgeText = document.getElementById('badgeText');
 
       if (!navigator.bluetooth) {
         alert("Web Bluetooth tidak disokong pada pelayar ini!");
@@ -126,11 +147,12 @@
         const deviceName = device.name;
         const locationName = beaconDatabase[deviceName] || deviceName;
 
+        // 1. Update UI Status Banner
         locationDiv.innerText = `Connected: ${locationName}`;
-        
-        // Update the floating 3D text value
-        arLabel.setAttribute('value', locationName);
-        arContainer.setAttribute('visible', 'true');
+
+        // 2. Reveal Floating AR Word on Screen
+        badgeText.innerText = locationName;
+        badge.style.display = "block";
 
       } catch (error) {
         console.error("Ralat Imbasan BLE:", error);
