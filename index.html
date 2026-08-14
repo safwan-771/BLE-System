@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>AR Indoor Navigation (ESP32 Beacon)</title>
+  <title>AR Indoor Navigation</title>
   
   <!-- A-Frame & AR.js Libraries -->
   <script src="https://aframe.io/releases/1.2.0/aframe.min.js"></script>
@@ -11,14 +11,11 @@
 
   <style>
     body {
-      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
       margin: 0;
       overflow: hidden;
-      background-color: #121214;
-      color: #ffffff;
+      font-family: 'Segoe UI', Tahoma, sans-serif;
     }
 
-    /* Fix Zooming & Aspect Ratio for AR Camera */
     #arjs-video {
       object-fit: cover !important;
       width: 100vw !important;
@@ -28,7 +25,6 @@
       left: 0 !important;
     }
 
-    /* Floating UI Overlay */
     .ui-overlay {
       position: absolute;
       top: 15px;
@@ -36,26 +32,20 @@
       transform: translateX(-50%);
       z-index: 999;
       background: rgba(30, 30, 36, 0.85);
-      width: 90%;
-      max-width: 400px;
-      padding: 15px;
+      width: 85%;
+      max-width: 380px;
+      padding: 12px;
       border-radius: 12px;
       text-align: center;
       box-shadow: 0 4px 15px rgba(0,0,0,0.5);
       backdrop-filter: blur(5px);
     }
 
-    h3 {
-      margin: 0 0 10px 0;
-      color: #4da6ff;
-      font-size: 18px;
-    }
-
     .btn-scan {
       background-color: #0066cc;
       color: white;
       border: none;
-      padding: 10px 20px;
+      padding: 8px 16px;
       font-size: 14px;
       font-weight: bold;
       border-radius: 6px;
@@ -63,19 +53,14 @@
     }
 
     .location-box {
-      font-size: 14px;
+      font-size: 13px;
       font-weight: bold;
       color: #81c784;
       background: #1b2e1e;
-      padding: 10px;
-      border-radius: 8px;
-      margin-top: 10px;
+      padding: 8px;
+      border-radius: 6px;
+      margin-top: 8px;
       border: 1px solid #2e7d32;
-    }
-
-    /* Class to hide elements */
-    .hidden {
-      display: none !important;
     }
   </style>
 </head>
@@ -83,62 +68,47 @@
 
   <!-- UI Control Panel -->
   <div class="ui-overlay">
-    <h3>Sistem Navigasi AR</h3>
     <button class="btn-scan" onclick="startBLEScan()">Imbas Lokasi Terdekat</button>
-
     <div class="location-box" id="currentLocation">
-      Lokasi Anda: Belum Diimbas
+      Status: Belum Diimbas
     </div>
   </div>
 
-  <!-- A-Frame AR Scene with Aspect Ratio Fix -->
-  <a-scene 
-    embedded 
-    arjs="sourceType: webcam; debugUIEnabled: false; sourceWidth: 1280; sourceHeight: 720; displayWidth: 1280; displayHeight: 720;">
+  <!-- AR Scene attached to Hiro Marker -->
+  <a-scene embedded arjs="sourceType: webcam; debugUIEnabled: false;">
     
+    <!-- Hiro Marker (Stick this next to your ESP32) -->
+    <a-marker preset="hiro">
+      <!-- 3D Box Container for Clean Text Rendering without cyan glitches -->
+      <a-entity position="0 1 0" id="arContainer" visible="false">
+        <!-- Background Badge behind text -->
+        <a-plane position="0 0 0" width="2.2" height="0.6" color="#1e1e24" opacity="0.9" border="1 solid #0066cc"></a-plane>
+        
+        <!-- Clean HTML-based text replacement -->
+        <a-text 
+          id="arLabel" 
+          value="LAB FNP" 
+          align="center" 
+          color="#00FFCC" 
+          position="0 0 0.05" 
+          scale="1 1 1">
+        </a-text>
+      </a-entity>
+    </a-marker>
+
     <a-entity camera></a-entity>
-
-    <!-- 3D Floating Label (Hidden until connected) -->
-    <a-entity id="arGroup" visible="false">
-      <!-- Outer Ring Target Indicator -->
-      <a-ring color="#00E676" radius-inner="0.2" radius-outer="0.25" position="0 -0.4 -2" rotation="-90 0 0"></a-ring>
-      
-      <!-- Dynamic Room/Class Name Text -->
-      <a-text 
-        id="arLabel"
-        value="MEMUATKAN..." 
-        align="center" 
-        color="#00FFCC" 
-        position="0 0.2 -2" 
-        scale="1.8 1.8 1.8">
-      </a-text>
-      
-      <!-- Subtitle Indicator -->
-      <a-text 
-        value="📍 LOKASI BEACON TERHUBUNG" 
-        align="center" 
-        color="#FFFFFF" 
-        position="0 -0.1 -2" 
-        scale="0.8 0.8 0.8">
-      </a-text>
-    </a-entity>
-
   </a-scene>
 
   <script>
-    // 1. DATABASE LOKASI ESP32 BEACON
-    // Padankan nama peranti ESP32 (dalam Arduino code) dengan nama bilik/kelas
     const beaconDatabase = {
       "BEACON_FLOOR_1": "LAB FNP",
-      "BEACON_FLOOR_2": "NETWORKING LAB 2",
-      "BEACON_LIBRARY": "MAIN LIBRARY",
-      "BEACON_SERVER": "SERVER ROOM"
+      "BEACON_FLOOR_2": "CLASSROOM A"
     };
 
     async function startBLEScan() {
       const locationDiv = document.getElementById('currentLocation');
-      const arGroup = document.getElementById('arGroup');
       const arLabel = document.getElementById('arLabel');
+      const arContainer = document.getElementById('arContainer');
 
       if (!navigator.bluetooth) {
         alert("Web Bluetooth tidak disokong pada pelayar ini!");
@@ -148,27 +118,23 @@
       try {
         locationDiv.innerText = "Mencari Beacon...";
 
-        // 2. Imbas Peranti Bluetooth ESP32
         const device = await navigator.bluetooth.requestDevice({
           filters: [{ namePrefix: 'BEACON_' }],
           optionalServices: []
         });
 
-        // 3. Semak Nama ESP32 daripada Database
         const deviceName = device.name;
-        const locationName = beaconDatabase[deviceName] || `PERANTI: ${deviceName}`;
+        const locationName = beaconDatabase[deviceName] || deviceName;
 
-        // 4. Kemaskini Banner UI & Teks 3D Floating AR
         locationDiv.innerText = `Connected: ${locationName}`;
+        
+        // Update the floating 3D text value
         arLabel.setAttribute('value', locationName);
-
-        // 5. Paparkan Teks 3D pada skrin AR
-        arGroup.setAttribute('visible', 'true');
+        arContainer.setAttribute('visible', 'true');
 
       } catch (error) {
         console.error("Ralat Imbasan BLE:", error);
         locationDiv.innerText = "Imbasan Dibatalkan / Gagal";
-        arGroup.setAttribute('visible', 'false');
       }
     }
   </script>
